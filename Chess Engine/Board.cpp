@@ -716,7 +716,10 @@ bool Board::seeGE(const Move& move, int threshold) const {
     const int from = move.from, to = move.to;
     const int mover = getPieceType(from);
     // swap: what the side to recapture next must win back to beat the threshold.
-    int swap = PIECE_VALUES[getPieceType(to)] - threshold;
+    // A quiet move's target square is empty (-1); indexing PIECE_VALUES with it reads
+    // whatever the compiler placed before the array.
+    const int victim = getPieceType(to);
+    int swap = (victim >= 0 ? PIECE_VALUES[victim] : 0) - threshold;
     if (swap < 0) return false;
     swap = PIECE_VALUES[mover] - swap;
     if (swap <= 0) return true;
