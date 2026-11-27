@@ -15,7 +15,7 @@
 #include "EvalParams.h"
 #include "Tuner.h"
 
-// datagen <games> <nodes> <outfile> [seed] [positionsPerGame]
+// datagen <games> <nodes> <outfile> [seed] [positionsPerGame] [epd|bullet]
 DatagenConfig parseDatagen(std::istream& in) {
     DatagenConfig config;
     in >> config.games >> config.nodes >> config.outFile;
@@ -23,6 +23,8 @@ DatagenConfig parseDatagen(std::istream& in) {
     if (in >> seed) config.seed = seed;
     int perGame;
     if (in >> perGame) config.positionsPerGame = perGame;
+    std::string format;
+    if (in >> format && format == "bullet") config.format = DatagenFormat::Bullet;
     return config;
 }
 

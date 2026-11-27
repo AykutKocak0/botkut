@@ -120,7 +120,7 @@ Desteklenen komutlar:
 | `eval` | Mevcut pozisyonun statik değerlendirmesini iki taraf için yazar |
 | `checklegal <hamle>` | Hamlenin legal olup olmadığını yazar (görselleştirici kullanır) |
 | `fen` | Mevcut pozisyonun FEN'ini yazar |
-| `datagen <oyun> <düğüm> <dosya> [tohum] [oyun başına pozisyon]` | Kendi kendine oynayıp tuning verisi üretir (aşağıya bakın) |
+| `datagen <oyun> <düğüm> <dosya> [tohum] [oyun başına pozisyon] [epd\|bullet]` | Kendi kendine oynayıp tuning ya da NNUE verisi üretir (aşağıya bakın) |
 
 ### Veri üretimi (datagen)
 
@@ -135,6 +135,18 @@ Motor kendi kendine oynar ve oyunlardaki sakin pozisyonları oyun sonucuyla birl
 ```bash
 Botkut.exe datagen 10000 5000 data_1.epd 1
 Botkut.exe datagen 10000 5000 data_2.epd 2
+```
+
+NNUE eğitimi için son argüman `bullet` verilir. Satırlar bu durumda [bullet](https://github.com/jw1912/bullet) eğiticisinin metin formatında yazılır. Skor ve sonuç beyaz açısındandır:
+
+```
+<tam FEN> | 35 | 1.0
+```
+
+Oyun başına pozisyon sayısı `0` verilirse her oyundaki bütün sakin pozisyonlar yazılır:
+
+```bash
+Botkut.exe datagen 20000 5000 nnue_1.txt 1 0 bullet
 ```
 
 ### Texel tuning

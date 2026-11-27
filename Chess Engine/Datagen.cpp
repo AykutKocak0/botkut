@@ -31,8 +31,9 @@ constexpr int MAX_GAME_PLIES = 400;
 enum class Outcome { None, WhiteWin, BlackWin, Draw };
 
 struct Sample {
-    std::string epd;  // first four FEN fields
+    std::string fen;  // full FEN; the EPD format keeps only the first four fields
     int score;        // search score, side to move's point of view
+    bool whiteToMove;
 };
 
 int legalMoves(Board& board, Move* out) {
@@ -70,9 +71,8 @@ bool insufficientMaterial(const Board& board) {
     return __builtin_popcountll(minors) <= 1;
 }
 
-std::string epdOf(const Board& board) {
+std::string epdOf(const std::string& fen) {
     // Keep board, side, castling and en passant; drop the two move counters.
-    std::string fen = board.toFEN();
     std::istringstream in(fen);
     std::string a, b, c, d;
     in >> a >> b >> c >> d;
@@ -84,6 +84,23 @@ const char* resultString(Outcome o) {
         case Outcome::WhiteWin: return "1-0";
         case Outcome::BlackWin: return "0-1";
         default:                return "1/2-1/2";
+    }
+}
+
+const char* bulletResult(Outcome o) {
+    switch (o) {
+        case Outcome::WhiteWin: return "1.0";
+        case Outcome::BlackWin: return "0.0";
+        default:                return "0.5";
+    }
+}
+
+void writeSample(std::ostream& out, const Sample& s, Outcome outcome, DatagenFormat format) {
+    if (format == DatagenFormat::Bullet) {
+        int whiteScore = s.whiteToMove ? s.score : -s.score;
+        out << s.fen << " | " << whiteScore << " | " << bulletResult(outcome) << "\n";
+    } else {
+        out << epdOf(s.fen) << " c9 \"" << resultString(outcome) << "\"; ce " << s.score << ";\n";
     }
 }
 
@@ -138,7 +155,7 @@ Outcome playGame(Search& search, Board& board, std::mt19937_64& rng,
         // Quiet positions only: the static evaluation is what gets tuned, so the
         // position should not hinge on a capture or a check that is still pending.
         bool quiet = !board.isInCheck() && !r.move.isCapture() && !r.move.isPromotion() && !r.isMate;
-        if (quiet) samples.push_back({epdOf(board), r.score});
+        if (quiet) samples.push_back({board.toFEN(), r.score, board.sideToMove == WHITE});
 
         board.makeMove(r.move);
     }
@@ -170,13 +187,14 @@ void runDatagen(const DatagenConfig& config, Search& search) {
         gamesDone++;
         results[outcome == Outcome::WhiteWin ? 0 : outcome == Outcome::BlackWin ? 1 : 2]++;
 
-        // Neighbouring positions of one game are nearly identical; keep a random subset.
-        std::shuffle(samples.begin(), samples.end(), rng);
-        int keep = std::min((int)samples.size(), config.positionsPerGame);
-        for (int i = 0; i < keep; i++) {
-            out << samples[i].epd << " c9 \"" << resultString(outcome) << "\"; ce "
-                << samples[i].score << ";\n";
+        // Neighbouring positions of one game are nearly identical; keep a random subset
+        // (or all of them: NNUE training shuffles the whole data set itself).
+        int keep = (int)samples.size();
+        if (config.positionsPerGame > 0) {
+            std::shuffle(samples.begin(), samples.end(), rng);
+            keep = std::min(keep, config.positionsPerGame);
         }
+        for (int i = 0; i < keep; i++) writeSample(out, samples[i], outcome, config.format);
         written += keep;
 
         if (gamesDone % 100 == 0 || gamesDone == config.games) {
