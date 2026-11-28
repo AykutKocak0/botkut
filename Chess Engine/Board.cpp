@@ -1,3 +1,4 @@
+#include <cstring>
 #include <stdint.h>
 #include "Types.h"
 #include "Board.h"
@@ -23,7 +24,7 @@ void Board::clear() {
     gameState.fiftyMoveClock = 0;
     gameState.oldFiftyMoveClock = 0;
     historyCount = 0;
-
+    accTop = 0;
 }
 
 Board::Board(){
@@ -84,6 +85,8 @@ void Board::setupStartingBoard(){
     historyCount = 0;
     historyStack[historyCount++] = zobristKey;
     movesWithoutHalf = 0;
+    accTop = 0;
+    refreshAccumulator();
 }
 
 uint64_t Board::getOccupancy(Color color) const {
@@ -197,6 +200,8 @@ void Board::parseFEN(const std::string& fen) {
     historyCount = 0;
     historyStack[historyCount++] = zobristKey;
     movesWithoutHalf = 0;
+    accTop = 0;
+    refreshAccumulator();
 }
 
 void Board::loadForEval(const uint64_t pieces[12], Color stm, int castling, int ep) {
@@ -249,6 +254,7 @@ std::string Board::toFEN() const {
 }
 
 bool Board::makeMove(Move move) {
+    pushAccumulator(move);   // reads the board before the move
     GameState& current = stateStack[historyCount];
     bool isKingMoved = (boardArray[move.from] == W_KING || boardArray[move.from] == B_KING);
     current.castlingRights = this->castlingRights;
@@ -437,6 +443,7 @@ void Board::updateCastlingRights(int fromSq, int toSq) {
 }
 
 void Board::unmakeMove(Move move){
+    accTop--;
     bool isKingMoved = (boardArray[move.to] == W_KING || boardArray[move.to] == B_KING);
     GameState& gameStatePrev = stateStack[historyCount-1];
     MoveFlag flag = move.flag;
@@ -604,7 +611,58 @@ uint64_t Board::Perft(int depth, GenerateMoves& gen)
 }
 
 int Board::evaluate(){
+    if (Nnue::active() && !accStack.empty() && accTop < ACC_STACK_SIZE)
+        return Nnue::evaluate(accStack[accTop], sideToMove);
     return EngineEval::evaluate(*this);
+}
+
+void Board::refreshAccumulator() {
+    if (!Nnue::active()) return;
+    if (accStack.empty()) accStack.resize(ACC_STACK_SIZE);
+    if (accTop < ACC_STACK_SIZE) Nnue::refresh(accStack[accTop], piecesBB);
+}
+
+bool Board::accumulatorMatchesRefresh() const {
+    if (!Nnue::active() || accStack.empty() || accTop >= ACC_STACK_SIZE) return true;
+    Nnue::Accumulator fresh;
+    Nnue::refresh(fresh, piecesBB);
+    return std::memcmp(&fresh, &accStack[accTop], sizeof(fresh)) == 0;
+}
+
+void Board::pushAccumulator(const Move& move) {
+    accTop++;
+    if (accStack.empty() || accTop >= ACC_STACK_SIZE || !Nnue::active()) return;
+
+    const int from = move.from, to = move.to;
+    const int moved = boardArray[from];
+    const bool white = moved < B_PAWN;
+    Nnue::Delta d;
+    if (move.flag == MoveFlag::KING_CASTLE || move.flag == MoveFlag::QUEEN_CASTLE) {
+        const bool kingSide = move.flag == MoveFlag::KING_CASTLE;
+        const int rook = white ? W_ROOK : B_ROOK;
+        const int rank = white ? 0 : 56;
+        d.add(moved, to);
+        d.add(rook, rank + (kingSide ? 5 : 3));   // f or d file
+        d.sub(moved, from);
+        d.sub(rook, rank + (kingSide ? 7 : 0));   // h or a file
+    } else if (move.flag == MoveFlag::EN_PASSANT) {
+        d.add(moved, to);
+        d.sub(moved, from);
+        d.sub(white ? B_PAWN : W_PAWN, white ? to - 8 : to + 8);
+    } else {
+        int placed = moved;
+        switch (move.flag) {
+            case MoveFlag::PROMOTION_QUEEN:  case MoveFlag::CPROMOTION_QUEEN:  placed = white ? W_QUEEN : B_QUEEN; break;
+            case MoveFlag::PROMOTION_ROOK:   case MoveFlag::CPROMOTION_ROOK:   placed = white ? W_ROOK : B_ROOK; break;
+            case MoveFlag::PROMOTION_BISHOP: case MoveFlag::CPROMOTION_BISHOP: placed = white ? W_BISHOP : B_BISHOP; break;
+            case MoveFlag::PROMOTION_KNIGHT: case MoveFlag::CPROMOTION_KNIGHT: placed = white ? W_KNIGHT : B_KNIGHT; break;
+            default: break;
+        }
+        d.add(placed, to);
+        d.sub(moved, from);
+        if (boardArray[to] >= 0) d.sub(boardArray[to], to);   // captured piece
+    }
+    Nnue::update(accStack[accTop], accStack[accTop - 1], d);
 }
 
 bool Board::isEndGame(){

@@ -14,6 +14,7 @@
 #include "Datagen.h"
 #include "EvalParams.h"
 #include "Tuner.h"
+#include "Nnue.h"
 
 // datagen <games> <nodes> <outfile> [seed] [positionsPerGame] [epd|bullet]
 DatagenConfig parseDatagen(std::istream& in) {
@@ -93,6 +94,47 @@ bool runPerftCheck() {
     return allOk;
 }
 
+// Walks every legal line to the given depth and checks at each node that the
+// incrementally updated NNUE accumulator equals one computed from scratch.
+uint64_t nnueCheckWalk(Board& board, int depth, uint64_t& bad) {
+    if (!board.accumulatorMatchesRefresh()) bad++;
+    if (depth == 0) return 1;
+    Move moves[256];
+    int n = GenerateMoves::generateMoves(board, moves);
+    uint64_t nodes = 0;
+    for (int i = 0; i < n; i++) {
+        if (!board.makeMove(moves[i])) continue;
+        nodes += nnueCheckWalk(board, depth - 1, bad);
+        board.unmakeMove(moves[i]);
+    }
+    return nodes;
+}
+
+void runNnueCheck(int depth) {
+    if (!Nnue::active()) {
+        std::cout << "nnuecheck: no network loaded" << std::endl;
+        return;
+    }
+    static const char* fens[] = {
+        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+        "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+        "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
+        "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
+        "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10",
+    };
+    uint64_t totalBad = 0;
+    for (const char* fen : fens) {
+        Board board;
+        board.parseFEN(fen);
+        uint64_t bad = 0;
+        uint64_t nodes = nnueCheckWalk(board, depth, bad);
+        totalBad += bad;
+        std::cout << (bad ? "FAIL " : "PASS ") << nodes << " nodes, " << bad << " mismatches  " << fen << std::endl;
+    }
+    std::cout << (totalBad ? "nnuecheck: FAILED" : "nnuecheck: all passed") << std::endl;
+}
+
 Move parseMove(Board& board, std::string moveStr, Search& search) {
     GenerateMoves gen;
     Move moves[256];
@@ -159,6 +201,11 @@ int main(int argc, char* argv[]) {
         argi += 2;
     }
 
+    {
+        std::string error;
+        Nnue::loadDefault(argv[0], error);   // without a network the hand-written eval is used
+    }
+
     if (argc > argi) {
         std::string mode = argv[argi];
         std::stringstream args;
@@ -184,6 +231,13 @@ int main(int argc, char* argv[]) {
         if (mode == "perftcheck") {
             return runPerftCheck() ? 0 : 1;
         }
+        //   Botkut.exe nnuecheck [depth]
+        if (mode == "nnuecheck") {
+            int depth = 3;
+            args >> depth;
+            runNnueCheck(depth);
+            return 0;
+        }
     }
 
     // The search runs on its own thread (see Search::startAsync), so this loop keeps
@@ -198,6 +252,10 @@ int main(int argc, char* argv[]) {
             uciPrint("id author Aykut");
             uciPrint("option name Hash type spin default 64 min 1 max 4096");
             uciPrint("option name Clear Hash type button");
+            uciPrint("option name UseNNUE type check default true");
+            uciPrint(std::string("option name EvalFile type string default ") + Nnue::DEFAULT_FILE);
+            uciPrint(Nnue::isLoaded() ? "info string evaluation: NNUE " + Nnue::loadedPath()
+                                      : "info string evaluation: hand-written (no network found)");
             uciPrint("uciok");
         }
         else if (command == "setoption") {
@@ -223,6 +281,17 @@ int main(int argc, char* argv[]) {
             else if (key == "clear hash") {
                 TT.clear();
                 PTT.clear();
+            }
+            else if (key == "usennue") {
+                std::transform(value.begin(), value.end(), value.begin(), ::tolower);
+                Nnue::enabled = value == "true";
+                board.refreshAccumulator();
+            }
+            else if (key == "evalfile") {
+                std::string error;
+                if (Nnue::load(value, error)) uciPrint("info string loaded network " + value);
+                else uciPrint("info string " + error);
+                board.refreshAccumulator();
             }
             else {
                 uciPrint("info string unknown option " + name);
@@ -290,6 +359,10 @@ int main(int argc, char* argv[]) {
             int sBlack = eval.evaluate(board);
             std::cout<<"BLACK PERSPECTIVE: "<<sBlack<<std::endl;
             board.sideToMove = originalSide;
+            if (Nnue::active()) {
+                // Side to move's point of view, like the search uses it.
+                std::cout << "NNUE (side to move): " << board.evaluate() << std::endl;
+            }
         }
         else if (command == "perft"){
             search.stopAndWait();   // don't share the CPU with a running search
@@ -313,6 +386,12 @@ int main(int argc, char* argv[]) {
         else if (command == "perftcheck") {
             search.stopAndWait();
             runPerftCheck();
+        }
+        else if (command == "nnuecheck") {
+            search.stopAndWait();
+            int depth = 3;
+            ss >> depth;
+            runNnueCheck(depth);
         }
         else if (command == "searchdebug"){
             //search.startSearch(board, 8);

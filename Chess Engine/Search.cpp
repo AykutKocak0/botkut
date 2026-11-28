@@ -78,6 +78,7 @@ void Search::startSearch(Board& board, const SearchLimits& limits) {
     nodeLimit = limits.nodes;
     hasRootMove = false;
     bestScoreFound = 0;
+    board.refreshAccumulator();
     startTime = std::chrono::high_resolution_clock::now();
     int phase = board.getPhase();
     // "go infinite" ignores any clock values; "movetime" wins over the clock.

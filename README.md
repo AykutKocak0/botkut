@@ -22,6 +22,8 @@ Botkut, C++17 ile yazılmış, UCI protokolünü konuşan bir satranç motorudur
 - Kalan süre ve artışa göre zaman yönetimi
 
 **Değerlendirme**
+- NNUE: `(768 → 256)x2 → 1` perspektif ağı, SCReLU, int16 accumulator ve hamle başına artımlı güncelleme, AVX2. Ağ, motorun kendi kendine oynadığı oyunlarla [bullet](https://github.com/jw1912/bullet) kullanılarak eğitildi (aşağıya bakın).
+- Ağ dosyası yoksa aşağıdaki el yazımı değerlendirme kullanılır:
 - Oyun evresine göre geçişli (tapered) değerlendirme
 - Taş-kare tabloları (PST)
 - Piyon yapısı (çift, izole, geri kalmış, bağlı, geçer piyon) ve piyon hash tablosu
@@ -60,13 +62,15 @@ Herhangi bir modern C++17 derleyicisi (GCC, Clang veya MSVC) yeterlidir. Komutla
 
 ```bash
 cd "Chess Engine"
-g++ -O3 -std=c++17 *.cpp -o Botkut
+g++ -O3 -std=c++17 -mavx2 *.cpp -o Botkut
 ```
+
+NNUE hesabı AVX2 ile hızlandırılır (`-mavx2`, MSVC'de `/arch:AVX2`). Bu bayrak verilmezse aynı sonucu veren daha yavaş bir yol kullanılır.
 
 Windows'ta MinGW ile derlerseniz, exe'nin MinGW DLL'leri olmadan da çalışması için `-static` eklemeniz önerilir:
 
 ```bash
-g++ -O3 -std=c++17 -static *.cpp -o Botkut.exe
+g++ -O3 -std=c++17 -mavx2 -static *.cpp -o Botkut.exe
 ```
 
 ### CMake
@@ -106,6 +110,8 @@ Desteklenen komutlar:
 | `uci`, `isready`, `ucinewgame`, `quit` | Standart UCI komutları |
 | `setoption name Hash value N` | Hash tablosu boyutunu N MB yapar (1-4096, varsayılan 64) |
 | `setoption name Clear Hash` | Hash tablolarını temizler |
+| `setoption name UseNNUE value true\|false` | NNUE'yi açar/kapatır (kapalıyken el yazımı değerlendirme kullanılır) |
+| `setoption name EvalFile value <dosya>` | Başka bir ağ dosyası yükler |
 | `position startpos [moves ...]` | Başlangıç pozisyonunu kurar |
 | `position fen <FEN> [moves ...]` | FEN'den pozisyon kurar |
 | `go depth N` | Belirtilen derinliğe kadar arar |
@@ -116,8 +122,9 @@ Desteklenen komutlar:
 | `stop` | Aramayı durdurur, motor `bestmove` ile cevap verir |
 | `perft N` | N derinliğinde perft çalıştırır, düğüm sayısını ve hızı yazar |
 | `perftcheck` | 6 standart pozisyonda perft çalıştırır, bilinen sonuçlarla karşılaştırır |
+| `nnuecheck [derinlik]` | Perft pozisyonlarındaki her düğümde artımlı güncellenen NNUE accumulator'ını sıfırdan hesaplananla karşılaştırır |
 | `bench [derinlik]` | 10 sabit pozisyonu sabit derinlikte (varsayılan 10) arar, toplam düğüm sayısını yazar |
-| `eval` | Mevcut pozisyonun statik değerlendirmesini iki taraf için yazar |
+| `eval` | Mevcut pozisyonun el yazımı değerlendirmesini iki taraf için, ağ yüklüyse NNUE değerlendirmesini de yazar |
 | `checklegal <hamle>` | Hamlenin legal olup olmadığını yazar (görselleştirici kullanır) |
 | `fen` | Mevcut pozisyonun FEN'ini yazar |
 | `datagen <oyun> <düğüm> <dosya> [tohum] [oyun başına pozisyon] [epd\|bullet]` | Kendi kendine oynayıp tuning ya da NNUE verisi üretir (aşağıya bakın) |
@@ -148,6 +155,14 @@ Oyun başına pozisyon sayısı `0` verilirse her oyundaki bütün sakin pozisyo
 ```bash
 Botkut.exe datagen 20000 5000 nnue_1.txt 1 0 bullet
 ```
+
+### NNUE ağı
+
+Motor açılışta exe'nin bulunduğu klasörde (yoksa çalışma klasöründe) `botkut.nnue` dosyasını arar; bulamazsa el yazımı değerlendirmeyle oynar (`uci` cevabındaki `info string evaluation: ...` satırı hangisinin kullanıldığını söyler). Ağ dosyası bu depoda yer almaz.
+
+Dosya, bullet'ın `quantised.bin` çıktısıdır: `768 x 256` girdi ağırlığı, 256 girdi biası, `2 x 256` çıktı ağırlığı ve 1 çıktı biası, hepsi int16 (QA = 255, QB = 64), 64 bayta tamamlanmış. Çıktı `* 400 / (QA * QB)` ile sıradaki tarafın açısından centipawn'a çevrilir.
+
+Eğitim verisi `datagen ... 0 bullet` ile üretilir; `bullet-utils convert --from text`, `interleave` ve `shuffle` ile bullet'ın ikili formatına çevrilir.
 
 ### Texel tuning
 
@@ -205,5 +220,7 @@ Arama ya da değerlendirme değişikliklerinden sonra:
 ```bash
 Botkut.exe bench
 ```
+
+Bench sonucu ağa bağlıdır: ağ yokken (ya da `UseNNUE false` iken) el yazımı değerlendirmenin, ağ varken o ağın imzası çıkar.
 
 Bench her pozisyonu temiz tablolarla tek thread'de aradığı için toplam düğüm sayısı her çalıştırmada ve her makinede aynıdır. Bu sayı yalnızca arama ya da değerlendirme davranışı değiştiğinde değişir. Sadece kodu düzenleyen (refactor) bir değişiklikten sonra farklı çıkıyorsa, davranış istemeden değişmiş demektir.

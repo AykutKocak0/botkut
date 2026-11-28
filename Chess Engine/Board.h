@@ -1,7 +1,9 @@
 #pragma once
 #include <stdint.h>
 #include "Types.h"
+#include "Nnue.h"
 #include <string>
+#include <vector>
 
 class GenerateMoves;
 
@@ -52,6 +54,13 @@ public:
     bool seeGE(const Move& move, int threshold) const;
     bool isLegalMove(Move move);
 
+    // Recomputes the NNUE accumulator of the current position from scratch (no-op
+    // while the network is not active). The search calls it at the root, so the
+    // incremental updates below it always start from a correct accumulator.
+    void refreshAccumulator();
+    // Debug: true if the incrementally updated accumulator equals a fresh one.
+    bool accumulatorMatchesRefresh() const;
+
 
 private:
     
@@ -71,5 +80,13 @@ private:
     void updateKingSquares(Color color, int sq);
     void initZobristKey();
     void initPawnKey();
-    
+
+    // NNUE accumulators, one per ply since setup (same indexing limits as historyStack).
+    // Allocated on the first refresh, so boards that never use the network (tuner,
+    // perft) stay small and cheap to copy. accTop moves with every make/unmake.
+    static constexpr int ACC_STACK_SIZE = 1024;
+    std::vector<Nnue::Accumulator> accStack;
+    int accTop = 0;
+    void pushAccumulator(const Move& move);
+
 };

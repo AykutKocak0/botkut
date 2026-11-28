@@ -17,4 +17,12 @@ add_executable(Botkut
     TransPositionTable.cpp
     TimeManagement.cpp
     Notation.cpp
+    Nnue.cpp
 )
+
+# The NNUE evaluation has an AVX2 path (and a plain fallback without it).
+if(MSVC)
+    target_compile_options(Botkut PRIVATE /arch:AVX2)
+else()
+    target_compile_options(Botkut PRIVATE -mavx2)
+endif()
