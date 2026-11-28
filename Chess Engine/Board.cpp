@@ -610,8 +610,22 @@ uint64_t Board::Perft(int depth, GenerateMoves& gen)
     return nodes;
 }
 
+// King, bishop and knight against a lone king. The network has hardly seen it and
+// drifts for dozens of moves; the hand-written eval's mop-up drives the king into the
+// bishop's corner (1 s/move from e5: mate in 30 moves vs 48 with the network).
+bool Board::isBishopKnightVsKing() const {
+    if (__builtin_popcountll(colorBB[BOTH]) != 4) return false;
+    for (int strong = 0; strong < 2; strong++) {
+        const int base = strong == WHITE ? W_PAWN : B_PAWN;
+        if (__builtin_popcountll(piecesBB[base + 1]) == 1 && __builtin_popcountll(piecesBB[base + 2]) == 1 &&
+            __builtin_popcountll(colorBB[strong ^ 1]) == 1)
+            return true;
+    }
+    return false;
+}
+
 int Board::evaluate(){
-    if (Nnue::active() && !accStack.empty() && accTop < ACC_STACK_SIZE)
+    if (Nnue::active() && !accStack.empty() && accTop < ACC_STACK_SIZE && !isBishopKnightVsKing())
         return Nnue::evaluate(accStack[accTop], sideToMove);
     return EngineEval::evaluate(*this);
 }

@@ -58,6 +58,8 @@ public:
     // while the network is not active). The search calls it at the root, so the
     // incremental updates below it always start from a correct accumulator.
     void refreshAccumulator();
+    // K+B+N vs K: evaluated by the hand-written eval even when the network is active.
+    bool isBishopKnightVsKing() const;
     // Debug: true if the incrementally updated accumulator equals a fresh one.
     bool accumulatorMatchesRefresh() const;
 
