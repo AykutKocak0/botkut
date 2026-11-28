@@ -158,7 +158,13 @@ Botkut.exe datagen 20000 5000 nnue_1.txt 1 0 bullet
 
 ### NNUE ağı
 
-Motor açılışta exe'nin bulunduğu klasörde (yoksa çalışma klasöründe) `botkut.nnue` dosyasını arar; bulamazsa el yazımı değerlendirmeyle oynar (`uci` cevabındaki `info string evaluation: ...` satırı hangisinin kullanıldığını söyler). Ağ dosyası bu depoda yer almaz.
+Ağ dosyası bu depoda yer almaz. Motor ağı şu sırayla arar; `uci` cevabındaki `info string evaluation: ...` satırı hangisinin kullanıldığını söyler:
+
+1. Exe'ye gömülmüş ağ. Derlemeden önce `python embed_net.py <ağ.nnue>` çalıştırılırsa ağ `botkut_net.inc` dosyasına yazılır ve derlemeyle exe'nin içine girer. Böylece exe tek başına taşınabilir. Ağ değişince bu komut tekrar çalıştırılıp yeniden derlenir.
+2. Gömülü ağ yoksa exe'nin bulunduğu klasörde, sonra çalışma klasöründe `botkut.nnue`.
+3. Hiçbiri yoksa el yazımı değerlendirme.
+
+`setoption name EvalFile` her durumda başka bir ağ yükler; dosya açılamazsa kullanılan ağ değişmez.
 
 Dosya, bullet'ın `quantised.bin` çıktısıdır: `768 x 256` girdi ağırlığı, 256 girdi biası, `2 x 256` çıktı ağırlığı ve 1 çıktı biası, hepsi int16 (QA = 255, QB = 64), 64 bayta tamamlanmış. Çıktı `* 400 / (QA * QB)` ile sıradaki tarafın açısından centipawn'a çevrilir.
 

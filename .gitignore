@@ -7,3 +7,5 @@ build/
 .godot/
 *.pck
 export_presets.cfg
+# Generated from a network file by embed_net.py; the networks are not in this repository.
+Chess Engine/botkut_net.inc

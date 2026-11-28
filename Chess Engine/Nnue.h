@@ -30,7 +30,8 @@ struct Delta {
 
 // Loads a network file. On failure the previous network (if any) stays in use.
 bool load(const std::string& path, std::string& error);
-// Loads DEFAULT_FILE from the executable's folder, else from the working directory.
+// Loads the network compiled into the executable (see embed_net.py); without one,
+// DEFAULT_FILE from the executable's folder, else from the working directory.
 bool loadDefault(const char* argv0, std::string& error);
 constexpr const char* DEFAULT_FILE = "botkut.nnue";
 bool isLoaded();
