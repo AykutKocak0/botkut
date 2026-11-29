@@ -144,6 +144,12 @@ private:
         return score > MATE_BOUND ? score - ply : score < -MATE_BOUND ? score + ply : score;
     }
 
+    // Root aspiration window from depth 3: previous score +- ASPIRATION_DELTA. A fail
+    // widens the failing side by a doubling margin; past ASPIRATION_MAX_DELTA (or on a
+    // mate score) the window is fully opened.
+    static constexpr int ASPIRATION_DELTA = 50;
+    static constexpr int ASPIRATION_MAX_DELTA = 800;
+
     // Reverse futility pruning: return the static eval at shallow non-PV nodes
     // when it beats beta by RFP_MARGIN per remaining ply.
     static constexpr int RFP_MAX_DEPTH = 7;
