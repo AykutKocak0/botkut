@@ -41,9 +41,7 @@ private:
     static uint64_t kingAttacks(int sq);
     static int checkTrappedPatterns(const Board& board, int phase, Color color);
     static int checkPinnedPieces(const Board& board, int phase);
-    static int otherPawn(const Board& board, int phase, uint64_t w, uint64_t s);
     static int kingSafetyEval(int phase, int dangerToBlack, int dangerToWhite);
-    static int underDevelopmentPenalty(const Board& board, int phase);
     static int threatEval(const Board& board, int phase, uint64_t whitePawnAttacks, uint64_t blackPawnAttacks, uint64_t whiteMinorAttacks, uint64_t blackMinorAttacks);
     static int outpostEval(const Board& board, int phase, uint64_t whitePawnAttacks, uint64_t blackPawnAttacks);
 

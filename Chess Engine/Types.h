@@ -1,27 +1,36 @@
 #pragma once
 #include <stdint.h>
 
+// Bit helpers. MSVC has no __builtin_* functions, so each helper maps to the
+// intrinsic of the compiler in use.
 #ifdef _MSC_VER
 #include <intrin.h>
-#define __builtin_popcountll __popcnt64
-static inline int __builtin_ctzll(unsigned __int64 mask) {
-    unsigned long where;
-    if (_BitScanForward64(&where, mask)) {
-        return (int)where;
-    }
-    return 64; 
-}
-static inline int __builtin_clzll(unsigned __int64 mask) {
-    if (mask == 0) return 64;
-    unsigned long where;
-    _BitScanReverse64(&where, mask);
-    return 64 - 1 - (int)where;
-}
-
 #endif
 
+inline int popCount(uint64_t bb) {
+#ifdef _MSC_VER
+    return (int)__popcnt64(bb);
+#else
+    return __builtin_popcountll(bb);
+#endif
+}
+// Index of the lowest set bit (bb must not be 0).
 inline int getLS1B(uint64_t bb) {
+#ifdef _MSC_VER
+    unsigned long where;
+    return _BitScanForward64(&where, bb) ? (int)where : 64;
+#else
     return __builtin_ctzll(bb);
+#endif
+}
+// Index of the highest set bit (bb must not be 0).
+inline int getMS1B(uint64_t bb) {
+#ifdef _MSC_VER
+    unsigned long where;
+    return _BitScanReverse64(&where, bb) ? (int)where : -1;
+#else
+    return 63 - __builtin_clzll(bb);
+#endif
 }
 inline void popBit(uint64_t &bb, int sq) {
     bb &= ~(1ULL << sq);
@@ -141,7 +150,6 @@ struct GameState {
     int capturedPiece;    
     int fiftyMoveClock;   
     int oldFiftyMoveClock;
-    int startHistoryCount;
 };
 struct Magic {
     uint64_t mask;       

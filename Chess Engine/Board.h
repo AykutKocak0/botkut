@@ -5,33 +5,11 @@
 #include <string>
 #include <vector>
 
-class GenerateMoves;
-
 class Board{
 public:
     Board();
-    bool isEndGame();
-    int getPhase();
     void clear();
-    void addPiece(PieceType pType, int sq);
-    Color sideToMove;
-    int enPassantSq;
-    int castlingRights;
-    GameState gameState;
-    int historyCount;
-    uint64_t historyStack[1024];
-    void printBoard();
-    bool makeMove(Move move);
-    void unmakeMove(Move move);
     void setupStartingBoard();
-    uint64_t getOccupancy(Color color) const;
-    uint64_t getPieceBB(PieceType pT) const;
-    int getPieceType(int sq) const;
-    int getBoardHistory() {return historyCount;}
-    GameState stateStack[1024];
-
-    int getKingSquare(Color color) const;
-    int getMovesWH() {return movesWithoutHalf;}
     void parseFEN(const std::string& fen);
     // FEN of the current position. The board does not track the move number, so
     // the last field counts moves since the position was set up (startpos: exact).
@@ -40,20 +18,44 @@ public:
     // only. The hash keys and the move history are NOT set, so the board can be
     // evaluated (with the pawn hash disabled) but not searched.
     void loadForEval(const uint64_t pieces[12], Color stm, int castling, int ep);
-    uint64_t Perft(int depth, GenerateMoves& gen);
-    int evaluate();
-    bool isInCheck();
-    uint64_t getZobristKey() const;
-    uint64_t getPawnKey() const;
-    bool isRepetition();
-    bool isZugzwang() const;
+
+    Color sideToMove;
+    int enPassantSq;
+    int castlingRights;
+
+    // Makes a pseudo-legal move. Returns false (with the move already taken back)
+    // if it leaves the own king in check.
+    bool makeMove(Move move);
+    void unmakeMove(Move move);
     void makeNullMove();
     void unmakeNullMove();
+    bool isLegalMove(Move move);
+    uint64_t perft(int depth);
+
+    uint64_t getOccupancy(Color color) const;
+    uint64_t getPieceBB(PieceType pT) const;
+    int getPieceType(int sq) const;
+    int getKingSquare(Color color) const;
+    uint64_t getZobristKey() const;
+    uint64_t getPawnKey() const;
+    // Half-moves since the last capture or pawn move (the fifty-move rule counter).
+    int getFiftyMoveClock() const { return movesWithoutHalf; }
+
+    bool isInCheck() const;
+    // True if the current position has occurred `occurrences` times in total since
+    // the last irreversible move. The search uses 2 (the first repetition counts as
+    // a draw: waiting for the third lets a winning side walk into a threefold it
+    // cannot see in time); game adjudication uses 3.
+    bool isRepetition(int occurrences = 2) const;
+    bool isZugzwang() const;
+    bool isEndGame() const;
+    int getPhase() const;
     // Static exchange evaluation of a move: true if, after the best sequence of
     // recaptures on its target square (either side may stop), it wins >= threshold.
     bool seeGE(const Move& move, int threshold) const;
-    bool isLegalMove(Move move);
 
+    // Side to move's point of view: NNUE when a network is active, else the hand-written eval.
+    int evaluate() const;
     // Recomputes the NNUE accumulator of the current position from scratch (no-op
     // while the network is not active). The search calls it at the root, so the
     // incremental updates below it always start from a correct accumulator.
@@ -63,14 +65,18 @@ public:
     // Debug: true if the incrementally updated accumulator equals a fresh one.
     bool accumulatorMatchesRefresh() const;
 
-
 private:
-    
-    
     int movesWithoutHalf;
     uint64_t zobristKey;
     uint64_t pawnKey;
-    
+
+    // One entry per position since setup: the position's key, and the state needed
+    // to take back the move that left it.
+    int historyCount;
+    uint64_t historyStack[1024];
+    GameState stateStack[1024];
+    GameState gameState;
+
     int whiteKingSq;
     int blackKingSq;
     int boardArray[64];
@@ -90,5 +96,4 @@ private:
     std::vector<Nnue::Accumulator> accStack;
     int accTop = 0;
     void pushAccumulator(const Move& move);
-
 };

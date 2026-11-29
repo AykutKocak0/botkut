@@ -45,7 +45,7 @@ Chess-Engine-Project/
 │   ├── Search.*               # Arama
 │   ├── EngineEval.*           # Değerlendirme
 │   ├── EvalParams.*           # Değerlendirme ağırlıkları (tuning için tek yerde)
-│   ├── TransPositionTable.*   # Hash tabloları
+│   ├── TranspositionTable.*   # Hash tabloları
 │   ├── TimeManagement.*       # Zaman yönetimi
 │   ├── Constants.*            # Zobrist anahtarları, maskeler, LMR tablosu
 │   ├── Magics.h               # Hazır magic sayıları

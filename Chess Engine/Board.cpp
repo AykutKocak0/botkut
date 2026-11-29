@@ -7,7 +7,7 @@
 #include "GenerateMoves.h"
 #include "EngineEval.h"
 #include "Constants.h"
-#include "TransPositionTable.h"
+#include "TranspositionTable.h"
 #include "Search.h"
 
 using namespace Constants;
@@ -31,6 +31,7 @@ Board::Board(){
     clear();
     setupBoardArray();
     Constants::initWhole();
+    GenerateMoves::init();
 }
 
 void Board::updateOccupancy(){
@@ -112,17 +113,6 @@ uint64_t Board::getPawnKey() const {
 int Board::getKingSquare(Color color) const {
         if(color == WHITE) return whiteKingSq;
         return blackKingSq;
-}
-
-void printBoard(uint64_t bb) {
-    for (int rank = 7; rank >= 0; rank--) {
-        for (int file = 0; file < 8; file++) {
-            int sq = rank * 8 + file;
-            std::cout << ((bb >> sq) & 1ULL ? "1 " : ". ");
-        }
-        std::cout << std::endl;
-    }
-    std::cout << "  a b c d e f g h" << std::endl << std::endl;
 }
 
 void Board::parseFEN(const std::string& fen) {
@@ -585,28 +575,18 @@ void Board::unmakeMove(Move move){
     updateOccupancy();
 }
 
-uint64_t Board::Perft(int depth, GenerateMoves& gen)
+uint64_t Board::perft(int depth)
 {
-    Move move_list[256];
-    int i = gen.generateMoves(*this, move_list);
+    if (depth <= 0) return 1;
+    Move moveList[256];
+    const int count = GenerateMoves::generateMoves(*this, moveList);
     uint64_t nodes = 0;
-    if (depth == 1) {
-        for (int j = 0; j < i; ++j) {
-            if (makeMove(move_list[j])) {
-                nodes++;
-                unmakeMove(move_list[j]);
-            }
-        }
-        return nodes;
+    for (int i = 0; i < count; ++i) {
+        if (!makeMove(moveList[i])) continue;
+        // Leaf: count legal moves without recursing into an empty call.
+        nodes += depth == 1 ? 1 : perft(depth - 1);
+        unmakeMove(moveList[i]);
     }
-
-    for (int j = 0; j < i; ++j) {
-        if (makeMove(move_list[j])) {
-            nodes += Perft(depth - 1, gen);
-            unmakeMove(move_list[j]);
-        }
-    }
-
     return nodes;
 }
 
@@ -614,17 +594,17 @@ uint64_t Board::Perft(int depth, GenerateMoves& gen)
 // drifts for dozens of moves; the hand-written eval's mop-up drives the king into the
 // bishop's corner (1 s/move from e5: mate in 30 moves vs 48 with the network).
 bool Board::isBishopKnightVsKing() const {
-    if (__builtin_popcountll(colorBB[BOTH]) != 4) return false;
+    if (popCount(colorBB[BOTH]) != 4) return false;
     for (int strong = 0; strong < 2; strong++) {
         const int base = strong == WHITE ? W_PAWN : B_PAWN;
-        if (__builtin_popcountll(piecesBB[base + 1]) == 1 && __builtin_popcountll(piecesBB[base + 2]) == 1 &&
-            __builtin_popcountll(colorBB[strong ^ 1]) == 1)
+        if (popCount(piecesBB[base + 1]) == 1 && popCount(piecesBB[base + 2]) == 1 &&
+            popCount(colorBB[strong ^ 1]) == 1)
             return true;
     }
     return false;
 }
 
-int Board::evaluate(){
+int Board::evaluate() const {
     if (Nnue::active() && !accStack.empty() && accTop < ACC_STACK_SIZE && !isBishopKnightVsKing())
         return Nnue::evaluate(accStack[accTop], sideToMove);
     return EngineEval::evaluate(*this);
@@ -679,11 +659,11 @@ void Board::pushAccumulator(const Move& move) {
     Nnue::update(accStack[accTop], accStack[accTop - 1], d);
 }
 
-bool Board::isEndGame(){
+bool Board::isEndGame() const {
     return EngineEval::isEndGame(*this);
 }
 
-int Board::getPhase(){
+int Board::getPhase() const {
     return EngineEval::getPhase(*this);
 }
 
@@ -692,7 +672,7 @@ void Board::updateKingSquares(Color color,int sq){
     else blackKingSq = sq;
 }
 
-bool Board::isInCheck(){
+bool Board::isInCheck() const {
     
     Color attackerColor = (sideToMove == WHITE) ? BLACK : WHITE;
     int sq = (sideToMove == WHITE) ? whiteKingSq : blackKingSq;
@@ -721,15 +701,13 @@ void Board::initZobristKey(){
     if (enPassantSq != -1) zobristKey ^= zobristEnPassant[enPassantSq % 8];
 }
 
-// True if the current position already occurred since the last irreversible move.
-// The search treats the first repetition as a draw: waiting for the third occurrence
-// lets a winning side walk into a threefold it cannot see until it is too late.
-bool Board::isRepetition() {
+bool Board::isRepetition(int occurrences) const {
     // historyStack[historyCount - 1] is the current position; the position right after
     // the last capture/pawn move sits at historyCount - 1 - movesWithoutHalf and can repeat too.
     int limit = std::max(0, historyCount - 1 - movesWithoutHalf);
+    int seen = 1;
     for (int i = historyCount - 3; i >= limit; i -= 2) {
-        if (historyStack[i] == zobristKey) return true;
+        if (historyStack[i] == zobristKey && ++seen >= occurrences) return true;
     }
     return false;
 }

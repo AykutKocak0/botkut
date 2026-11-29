@@ -2,7 +2,7 @@
 #include "Board.h"
 #include "Search.h"
 #include "GenerateMoves.h"
-#include "TransPositionTable.h"
+#include "TranspositionTable.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -49,17 +49,6 @@ int legalMoves(Board& board, Move* out) {
     return count;
 }
 
-// Same position three times since the last capture or pawn move.
-bool isThreefold(Board& board) {
-    uint64_t key = board.getZobristKey();
-    int limit = std::max(0, board.historyCount - 1 - board.getMovesWH());
-    int seen = 1;
-    for (int i = board.historyCount - 3; i >= limit; i -= 2) {
-        if (board.historyStack[i] == key && ++seen >= 3) return true;
-    }
-    return false;
-}
-
 // K vs K, or a single minor piece on the board.
 bool insufficientMaterial(const Board& board) {
     uint64_t heavyOrPawns = board.getPieceBB(W_PAWN) | board.getPieceBB(B_PAWN) |
@@ -68,7 +57,7 @@ bool insufficientMaterial(const Board& board) {
     if (heavyOrPawns) return false;
     uint64_t minors = board.getPieceBB(W_KNIGHT) | board.getPieceBB(B_KNIGHT) |
                       board.getPieceBB(W_BISHOP) | board.getPieceBB(B_BISHOP);
-    return __builtin_popcountll(minors) <= 1;
+    return popCount(minors) <= 1;
 }
 
 std::string epdOf(const std::string& fen) {
@@ -133,7 +122,7 @@ Outcome playGame(Search& search, Board& board, std::mt19937_64& rng,
             if (!board.isInCheck()) return Outcome::Draw;   // stalemate
             return board.sideToMove == WHITE ? Outcome::BlackWin : Outcome::WhiteWin;
         }
-        if (board.getMovesWH() >= 100 || isThreefold(board) || insufficientMaterial(board) ||
+        if (board.getFiftyMoveClock() >= 100 || board.isRepetition(3) || insufficientMaterial(board) ||
             ply >= MAX_GAME_PLIES) {
             return Outcome::Draw;
         }

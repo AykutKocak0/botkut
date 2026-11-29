@@ -8,7 +8,7 @@
 #include <limits>
 #include <algorithm>
 #include <iostream>
-#include "TransPositionTable.h"
+#include "TranspositionTable.h"
 #include <cassert>
 #include <math.h>
 #include "Constants.h"
@@ -118,7 +118,7 @@ void Search::startSearch(Board& board, const SearchLimits& limits) {
     firstMoveCutoffs = 0;
 
     Move pseudoMoves[256];
-    int pseudoCount = gen.generateMoves(board, pseudoMoves);
+    int pseudoCount = GenerateMoves::generateMoves(board, pseudoMoves);
 
     // Keep only legal root moves so mate/stalemate is detected up front.
     Move rootMoveList[256];
@@ -145,7 +145,7 @@ void Search::startSearch(Board& board, const SearchLimits& limits) {
     bestMoveFound = rootMoveList[fallback];
     int previousBestValue = 0;
     // Principal variation of the best root move in the current iteration.
-    Move rootPV[65];
+    Move rootPV[MAX_PLY + 1];
     int rootPVLength = 0;
     for (int currentDepth = 1; currentDepth <= maxDepth; currentDepth++) {
         // Past the soft limit the next iteration would most likely not finish.
@@ -297,7 +297,7 @@ int Search::alphaBeta(Board& board, int alpha, int beta, int depthLeft, int ply,
     pvLength[ply] = ply;
     checkLimits();
 
-    if (ply > 0 && (board.isRepetition() || board.getMovesWH() >= 100)) return 0;
+    if (ply > 0 && (board.isRepetition() || board.getFiftyMoveClock() >= 100)) return 0;
     if (ply >= MAX_PLY) return board.evaluate();
 
     const int originalAlpha = alpha;
@@ -332,7 +332,7 @@ int Search::alphaBeta(Board& board, int alpha, int beta, int depthLeft, int ply,
 
     // 3. Move loop.
     Move moveList[256];
-    const int moveCount = gen.generateMoves(board, moveList);
+    const int moveCount = GenerateMoves::generateMoves(board, moveList);
     scoreMoves(board, moveList, moveCount, hashMove, hasHashMove, ply);
 
     Move bestMove;
@@ -606,12 +606,12 @@ int Search::quiescence(Board& board, int alpha, int beta, int ply, int qsDepth) 
     int moveCount = 0;
 
     if (inCheck) {
-        moveCount = gen.generateMoves(board, moveList);
+        moveCount = GenerateMoves::generateMoves(board, moveList);
     } else {
-        moveCount = gen.generateCaptureMoves(board, moveList, board.sideToMove);
+        moveCount = GenerateMoves::generateCaptureMoves(board, moveList, board.sideToMove);
         
         if (qsDepth < QS_CHECK_PLIES) {
-            moveCount = gen.generateQuietCheckMoves(board, moveList, board.sideToMove, moveCount);
+            moveCount = GenerateMoves::generateQuietCheckMoves(board, moveList, board.sideToMove, moveCount);
         }
     }
 

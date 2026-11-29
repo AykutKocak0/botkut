@@ -57,6 +57,10 @@ public:
     uint64_t getNodes() const { return nodes; }
 
 private:
+    // Deepest ply the search reaches; sizes every per-ply array below. A node at
+    // MAX_PLY returns its static evaluation.
+    static constexpr int MAX_PLY = 64;
+
     void startSearch(Board& board, const SearchLimits& limits);
 
     std::atomic<bool> stopped{false};
@@ -106,8 +110,8 @@ private:
 
     // Search stack: the move made at each ply and the piece that made it
     // (piece -1 = no usable move, e.g. a null move).
-    Move stackMoves[64];
-    int stackPieces[64];
+    Move stackMoves[MAX_PLY];
+    int stackPieces[MAX_PLY];
 
     // Countermove: the quiet reply that last refuted [piece][to] of the previous move.
     Move counterMoves[12][64];
@@ -177,8 +181,6 @@ private:
     void pickBestMove(Move* moveList, int count, int currentIndex);
     
 
-    GenerateMoves gen;
-
     TimeManagement timeManager;
 
     Move bestMoveFound;
@@ -186,17 +188,15 @@ private:
     bool rootDepthDone = false;
     int historyTable[2][64][64] = {};   // kept between searches, so it must start at zero
 
-    Move killerMoves[64][2];
-
-    const int MAX_PLY = 64;
+    Move killerMoves[MAX_PLY][2];
 
     uint64_t nodes;
     std::chrono::time_point<std::chrono::high_resolution_clock> startTime;
 
     // Triangular PV table: pvTable[ply][ply .. pvLength[ply]-1] is the best line
-    // found from the node at that ply. One extra row because a child at ply 64
+    // found from the node at that ply. One extra row because a child at ply MAX_PLY
     // still resets its length before returning. Kept last so this large, rarely
     // touched block does not sit between the hot move-ordering tables.
-    int pvLength[65];
-    Move pvTable[65][65];
+    int pvLength[MAX_PLY + 1];
+    Move pvTable[MAX_PLY + 1][MAX_PLY + 1];
 };

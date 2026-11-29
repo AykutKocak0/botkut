@@ -2,14 +2,20 @@
 #include "Constants.h"
 #include <random>
 #include <iostream>
+#include <mutex>
 
 namespace Constants {
 
+    // Every Board constructor calls this; the tables are built only on the first call.
+    // call_once also makes it safe when boards are created on several threads (tuner).
     void initWhole(){
-        initEvaluationMasks();
-        initZobrist();
-        initReductionTable();
-        initKingNearSq();
+        static std::once_flag once;
+        std::call_once(once, [] {
+            initEvaluationMasks();
+            initZobrist();
+            initReductionTable();
+            initKingNearSq();
+        });
     }
     
     uint64_t FileMasks[8] = {

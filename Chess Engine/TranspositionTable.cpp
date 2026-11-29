@@ -1,4 +1,4 @@
-#include "TransPositionTable.h"
+#include "TranspositionTable.h"
 #include <algorithm>
 TranspositionTable TT(64);
 TranspositionTable PTT(16, true);

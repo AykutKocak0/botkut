@@ -6,6 +6,7 @@
 #include <string>
 #include <iostream>
 #include "EngineEval.h"
+#include <mutex>
 const uint64_t NOT_A_FILE = 0xfefefefefefefefeULL;
 const uint64_t NOT_H_FILE = 0x7f7f7f7f7f7f7f7fULL;
 const uint64_t NOT_AB_FILE = 0xfcfcfcfcfcfcfcfcULL;
@@ -14,7 +15,6 @@ const uint64_t RANK_1 = 0x00000000000000FFULL;
 const uint64_t RANK_4 = 0x00000000FF000000ULL;
 const uint64_t RANK_5 = 0x000000FF00000000ULL;
 const uint64_t RANK_8 = 0xFF00000000000000ULL;
-bool GenerateMoves::initialized = false;
 uint64_t GenerateMoves::knightMoves[64];
 uint64_t GenerateMoves::kingMoves[64];
 uint64_t GenerateMoves::pawnAttacks[2][64];
@@ -175,6 +175,11 @@ const uint64_t BMagic[64] = {
   0x40102000a0a60140ULL,
 };
 void GenerateMoves::init(){
+    static std::once_flag once;
+    std::call_once(once, buildTables);
+}
+
+void GenerateMoves::buildTables(){
     for(int i = 0;i<64;++i){
         kingMoves[i] = genKingPlaces(i);
         knightMoves[i] = genKnightPlaces(i);
@@ -213,12 +218,6 @@ void GenerateMoves::init(){
     }
 }
 
-GenerateMoves::GenerateMoves(){
-    if(!initialized){
-        GenerateMoves::init();
-        initialized = true;
-    }
-}
 uint64_t GenerateMoves::rmask(int sq) {
     uint64_t result = 0ULL;
     int rk = sq / 8, fl = sq % 8, r, f;

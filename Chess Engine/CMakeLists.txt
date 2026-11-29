@@ -14,7 +14,7 @@ add_executable(Botkut
     EvalParams.cpp
     Datagen.cpp
     Tuner.cpp
-    TransPositionTable.cpp
+    TranspositionTable.cpp
     TimeManagement.cpp
     Notation.cpp
     Nnue.cpp

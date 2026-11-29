@@ -7,7 +7,7 @@
 #include <iostream>
 #include <algorithm>
 #include "GenerateMoves.h"
-#include "TransPositionTable.h"
+#include "TranspositionTable.h"
 #include "EvalParams.h"
 using namespace Constants;
 
@@ -27,8 +27,8 @@ int EngineEval::evaluate(const Board& board){
     bool bishopKnightEndgame = false;
 
 
-    int whitePieces = (int) __builtin_popcountll(board.getOccupancy(WHITE));
-    int blackPieces = (int) __builtin_popcountll(board.getOccupancy(BLACK));
+    int whitePieces = popCount(board.getOccupancy(WHITE));
+    int blackPieces = popCount(board.getOccupancy(BLACK));
 
     
     if (whitePieces + blackPieces == 2) return 0;
@@ -41,10 +41,10 @@ int EngineEval::evaluate(const Board& board){
         }
     }
     if(whitePieces + blackPieces == 4){
-        int wKnight = (int) __builtin_popcountll(board.getPieceBB(W_KNIGHT));
-        int wBishop = (int) __builtin_popcountll(board.getPieceBB(W_BISHOP));
-        int bKnight = (int) __builtin_popcountll(board.getPieceBB(B_KNIGHT));
-        int bBishop = (int) __builtin_popcountll(board.getPieceBB(B_BISHOP));
+        int wKnight = popCount(board.getPieceBB(W_KNIGHT));
+        int wBishop = popCount(board.getPieceBB(W_BISHOP));
+        int bKnight = popCount(board.getPieceBB(B_KNIGHT));
+        int bBishop = popCount(board.getPieceBB(B_BISHOP));
         if((wKnight == 2 && blackPieces == 1) || (bKnight == 2 && whitePieces == 1)) return 0;
         else if(wKnight == 1 && wBishop == 1 && blackPieces == 1) bishopKnightEndgame = true;
         else if(bKnight == 1 && bBishop == 1 && whitePieces == 1) bishopKnightEndgame = true;
@@ -106,8 +106,6 @@ int EngineEval::evaluate(const Board& board){
 
     score+= passedPawnDynamic(board, phase, whiteAttacks, blackAttacks);
 
-    // score+=underDevelopmentPenalty(board,phase);
-
     score+=threatEval(board,phase,whitePawnAttacks,blackPawnAttacks,whiteMinorAttacks,blackMinorAttacks);
 
     score+=outpostEval(board,phase,whitePawnAttacks,blackPawnAttacks);
@@ -122,16 +120,16 @@ int EngineEval::taperedEval(const Board& board) {
     int TotalPhase = PawnPhase * 16 + KnightPhase * 4 + BishopPhase * 4 + RookPhase * 4 + QueenPhase * 2;
     int phase = TotalPhase;
 
-    phase -= (int)__builtin_popcountll(board.getPieceBB(W_PAWN))   * PawnPhase;
-    phase -= (int)__builtin_popcountll(board.getPieceBB(W_KNIGHT)) * KnightPhase;
-    phase -= (int)__builtin_popcountll(board.getPieceBB(W_BISHOP)) * BishopPhase;
-    phase -= (int)__builtin_popcountll(board.getPieceBB(W_ROOK))   * RookPhase;
-    phase -= (int)__builtin_popcountll(board.getPieceBB(W_QUEEN))  * QueenPhase;
-    phase -= (int)__builtin_popcountll(board.getPieceBB(B_PAWN))   * PawnPhase;
-    phase -= (int)__builtin_popcountll(board.getPieceBB(B_KNIGHT)) * KnightPhase;
-    phase -= (int)__builtin_popcountll(board.getPieceBB(B_BISHOP)) * BishopPhase;
-    phase -= (int)__builtin_popcountll(board.getPieceBB(B_ROOK))   * RookPhase;
-    phase -= (int)__builtin_popcountll(board.getPieceBB(B_QUEEN))  * QueenPhase;
+    phase -= popCount(board.getPieceBB(W_PAWN))   * PawnPhase;
+    phase -= popCount(board.getPieceBB(W_KNIGHT)) * KnightPhase;
+    phase -= popCount(board.getPieceBB(W_BISHOP)) * BishopPhase;
+    phase -= popCount(board.getPieceBB(W_ROOK))   * RookPhase;
+    phase -= popCount(board.getPieceBB(W_QUEEN))  * QueenPhase;
+    phase -= popCount(board.getPieceBB(B_PAWN))   * PawnPhase;
+    phase -= popCount(board.getPieceBB(B_KNIGHT)) * KnightPhase;
+    phase -= popCount(board.getPieceBB(B_BISHOP)) * BishopPhase;
+    phase -= popCount(board.getPieceBB(B_ROOK))   * RookPhase;
+    phase -= popCount(board.getPieceBB(B_QUEEN))  * QueenPhase;
     if (phase < 0) phase = 0;
     if (TotalPhase == 0) return 0; 
 
@@ -142,17 +140,17 @@ int EngineEval::evaluateMaterial(const Board& board, int phase) {
     int mgScore = 0;
     int egScore = 0;
 
-    int wP = (int)__builtin_popcountll(board.getPieceBB(W_PAWN));
-    int wN = (int)__builtin_popcountll(board.getPieceBB(W_KNIGHT));
-    int wB = (int)__builtin_popcountll(board.getPieceBB(W_BISHOP));
-    int wR = (int)__builtin_popcountll(board.getPieceBB(W_ROOK));
-    int wQ = (int)__builtin_popcountll(board.getPieceBB(W_QUEEN));
+    int wP = popCount(board.getPieceBB(W_PAWN));
+    int wN = popCount(board.getPieceBB(W_KNIGHT));
+    int wB = popCount(board.getPieceBB(W_BISHOP));
+    int wR = popCount(board.getPieceBB(W_ROOK));
+    int wQ = popCount(board.getPieceBB(W_QUEEN));
 
-    int bP = (int)__builtin_popcountll(board.getPieceBB(B_PAWN));
-    int bN = (int)__builtin_popcountll(board.getPieceBB(B_KNIGHT));
-    int bB = (int)__builtin_popcountll(board.getPieceBB(B_BISHOP));
-    int bR = (int)__builtin_popcountll(board.getPieceBB(B_ROOK));
-    int bQ = (int)__builtin_popcountll(board.getPieceBB(B_QUEEN));
+    int bP = popCount(board.getPieceBB(B_PAWN));
+    int bN = popCount(board.getPieceBB(B_KNIGHT));
+    int bB = popCount(board.getPieceBB(B_BISHOP));
+    int bR = popCount(board.getPieceBB(B_ROOK));
+    int bQ = popCount(board.getPieceBB(B_QUEEN));
 
     mgScore += (wP - bP) * P.material[0].mg;
     mgScore += (wN - bN) * P.material[1].mg;
@@ -188,17 +186,17 @@ int EngineEval::evaluateMaterial(const Board& board, int phase) {
 int EngineEval::pureEvaluateMaterial(const Board& board, int phase) {
     int mgScore = 0;
 
-    int wP = (int)__builtin_popcountll(board.getPieceBB(W_PAWN));
-    int wN = (int)__builtin_popcountll(board.getPieceBB(W_KNIGHT));
-    int wB = (int)__builtin_popcountll(board.getPieceBB(W_BISHOP));
-    int wR = (int)__builtin_popcountll(board.getPieceBB(W_ROOK));
-    int wQ = (int)__builtin_popcountll(board.getPieceBB(W_QUEEN));
+    int wP = popCount(board.getPieceBB(W_PAWN));
+    int wN = popCount(board.getPieceBB(W_KNIGHT));
+    int wB = popCount(board.getPieceBB(W_BISHOP));
+    int wR = popCount(board.getPieceBB(W_ROOK));
+    int wQ = popCount(board.getPieceBB(W_QUEEN));
 
-    int bP = (int)__builtin_popcountll(board.getPieceBB(B_PAWN));
-    int bN = (int)__builtin_popcountll(board.getPieceBB(B_KNIGHT));
-    int bB = (int)__builtin_popcountll(board.getPieceBB(B_BISHOP));
-    int bR = (int)__builtin_popcountll(board.getPieceBB(B_ROOK));
-    int bQ = (int)__builtin_popcountll(board.getPieceBB(B_QUEEN));
+    int bP = popCount(board.getPieceBB(B_PAWN));
+    int bN = popCount(board.getPieceBB(B_KNIGHT));
+    int bB = popCount(board.getPieceBB(B_BISHOP));
+    int bR = popCount(board.getPieceBB(B_ROOK));
+    int bQ = popCount(board.getPieceBB(B_QUEEN));
 
     mgScore += (wP - bP) * VAL_PAWN_MG;
     mgScore += (wN - bN) * VAL_KNIGHT_MG;
@@ -212,11 +210,11 @@ int EngineEval::bishopPair(const Board& board, int phase){
     int mgBonus = 0;
     int egBonus = 0;
 
-    if (__builtin_popcountll(board.getPieceBB(W_BISHOP)) >= 2) {
+    if (popCount(board.getPieceBB(W_BISHOP)) >= 2) {
         mgBonus += P.bishopPair.mg;
         egBonus += P.bishopPair.eg;
     }
-    if (__builtin_popcountll(board.getPieceBB(B_BISHOP)) >= 2) {
+    if (popCount(board.getPieceBB(B_BISHOP)) >= 2) {
         mgBonus -= P.bishopPair.mg;
         egBonus -= P.bishopPair.eg;
     }
@@ -315,7 +313,7 @@ int EngineEval::evaluatePawnStructure(const Board& board, int phase, uint64_t wh
             int rank = blackSq / 8;
             uint64_t bit = 1ULL << blackSq;
 
-            // İzole Piyon Cezası
+            // Isolated pawn
             if (bIsolated) {
                 mgScore -= P.isolatedPawn.mg;
                 egScore -= P.isolatedPawn.eg;
@@ -345,7 +343,7 @@ int EngineEval::evaluatePawnStructure(const Board& board, int phase, uint64_t wh
                     egScore -= P.protectedPassedPawn.eg;
                 }
             }
-            // Aday Geçmiş Piyon Kontrolü
+            // Candidate passed pawn
             else if (rank > 1 && !(whitePawns & PassedPawnMasks[BLACK][blackSq - 8])
                              && !(whitePawns & (1ULL << (blackSq - 8))))
             {
@@ -366,8 +364,7 @@ int EngineEval::evaluatePieceSquareTable(const Board& board, int phase){
     int mgScore = 0;
     int egScore = 0;
     uint64_t bbBoth = board.getOccupancy(BOTH);
-    int count = 0;
-    while(bbBoth && count <65){
+    while(bbBoth){
         int sq = getLS1B(bbBoth);
         int pieceType = board.getPieceType(sq);
     
@@ -382,7 +379,6 @@ int EngineEval::evaluatePieceSquareTable(const Board& board, int phase){
             
             egScore-=P.pstEg[pieceType-6][sq];
         }
-        count++;
         popBit(bbBoth,sq);
     }
     return (((256-phase)*mgScore) + (egScore*phase)) / 256;
@@ -537,7 +533,7 @@ int EngineEval::kingPawnStructure(const Board& board, Color color, int phase) {
         for (int f = std::max(0, kingFile - 1); f <= std::min(7, kingFile + 1); f++) {
             uint64_t stormers = enemyPawns & FileMasks[f];
             if (!stormers) continue;
-            int sq = (color == WHITE) ? getLS1B(stormers) : 63 - __builtin_clzll(stormers);
+            int sq = (color == WHITE) ? getLS1B(stormers) : getMS1B(stormers);
             int rank = (color == WHITE) ? sq / 8 : 7 - sq / 8;   // seen from the defender
             int inFront = (color == WHITE) ? sq - 8 : sq + 8;
             if (myPawns & (1ULL << inFront)) mgScore += P.pawnStormBlocked[rank];
@@ -564,11 +560,11 @@ uint64_t EngineEval::evaluatePieceActivity(const Board& board, Color color, uint
         if (attacks & enemyKingZone) info.kingZoneAttackers++;
 
         uint64_t freeMoves = attacks & ~friends & ~enemyPawnAttacks;
-        int count = (int) __builtin_popcountll(freeMoves);
+        int count = popCount(freeMoves);
         mgMobility += P.knightMobilityMg[count];
         egMobility += P.knightMobilityEg[count];
 
-        kingDanger += P.kingAttackKnight * (int) __builtin_popcountll((attacks & ~friends) & enemyKingZone);
+        kingDanger += P.kingAttackKnight * popCount((attacks & ~friends) & enemyKingZone);
 
         popBit(knightBB, sq);
     }
@@ -586,7 +582,7 @@ uint64_t EngineEval::evaluatePieceActivity(const Board& board, Color color, uint
         if (attacks & enemyKingZone) info.kingZoneAttackers++;
 
         uint64_t freeMoves = attacks & ~friends & ~enemyPawnAttacks;
-        int count = (int) __builtin_popcountll(freeMoves);
+        int count = popCount(freeMoves);
         mgMobility += P.rookMobilityMg[count];
         egMobility += P.rookMobilityEg[count];
 
@@ -600,7 +596,7 @@ uint64_t EngineEval::evaluatePieceActivity(const Board& board, Color color, uint
             egMobility += P.rookOn7th.eg;
         }
 
-        kingDanger += P.kingAttackRook * (int) __builtin_popcountll((attacks & ~friends) & enemyKingZone);
+        kingDanger += P.kingAttackRook * popCount((attacks & ~friends) & enemyKingZone);
 
         popBit(rookBB, sq);
     }
@@ -614,11 +610,11 @@ uint64_t EngineEval::evaluatePieceActivity(const Board& board, Color color, uint
         if (attacks & enemyKingZone) info.kingZoneAttackers++;
 
         uint64_t freeMoves = attacks & ~friends & ~enemyPawnAttacks;
-        int count = (int) __builtin_popcountll(freeMoves);
+        int count = popCount(freeMoves);
         mgMobility += P.bishopMobilityMg[count];
         egMobility += P.bishopMobilityEg[count];
 
-        kingDanger += P.kingAttackBishop * (int) __builtin_popcountll((attacks & ~friends) & enemyKingZone);
+        kingDanger += P.kingAttackBishop * popCount((attacks & ~friends) & enemyKingZone);
 
         popBit(bishopBB, sq);
     }
@@ -633,13 +629,13 @@ uint64_t EngineEval::evaluatePieceActivity(const Board& board, Color color, uint
         if (attacks & enemyKingZone) info.kingZoneAttackers++;
 
         uint64_t freeMoves = attacks & ~friends & ~enemyPawnAttacks;
-        int count = (int) __builtin_popcountll(freeMoves);
+        int count = popCount(freeMoves);
 
         if ((color == WHITE && sq > 7) || (color==BLACK && sq<56)) {
             if (count <= 2) { mgMobility += P.queenFewMoves.mg; egMobility += P.queenFewMoves.eg; }
         }
 
-        kingDanger += P.kingAttackQueen * (int) __builtin_popcountll((attacks & ~friends) & enemyKingZone);
+        kingDanger += P.kingAttackQueen * popCount((attacks & ~friends) & enemyKingZone);
 
         popBit(queenBB, sq);
     }
@@ -666,10 +662,10 @@ int EngineEval::safeCheckDanger(const Board& board, Color defender, const Attack
     uint64_t straight = GenerateMoves::getRookMagicBB(kingSq, occupancy);
 
     int danger = 0;
-    danger += P.safeCheckKnight * (int) __builtin_popcountll(GenerateMoves::getKnightMoves(kingSq) & attacker.knights & safe);
-    danger += P.safeCheckBishop * (int) __builtin_popcountll(diagonal & attacker.bishops & safe);
-    danger += P.safeCheckRook   * (int) __builtin_popcountll(straight & attacker.rooks & safe);
-    danger += P.safeCheckQueen  * (int) __builtin_popcountll((diagonal | straight) & attacker.queens & safe);
+    danger += P.safeCheckKnight * popCount(GenerateMoves::getKnightMoves(kingSq) & attacker.knights & safe);
+    danger += P.safeCheckBishop * popCount(diagonal & attacker.bishops & safe);
+    danger += P.safeCheckRook   * popCount(straight & attacker.rooks & safe);
+    danger += P.safeCheckQueen  * popCount((diagonal | straight) & attacker.queens & safe);
     return danger;
 }
 
@@ -741,7 +737,7 @@ int EngineEval::scaleEndgame(const Board& board, int phase, int score) {
     uint64_t wB = board.getPieceBB(W_BISHOP), bB = board.getPieceBB(B_BISHOP);
     bool otherPieces = (board.getPieceBB(W_KNIGHT) | board.getPieceBB(B_KNIGHT) | board.getPieceBB(W_ROOK) |
                         board.getPieceBB(B_ROOK) | board.getPieceBB(W_QUEEN) | board.getPieceBB(B_QUEEN)) != 0;
-    if (__builtin_popcountll(wB) == 1 && __builtin_popcountll(bB) == 1
+    if (popCount(wB) == 1 && popCount(bB) == 1
         && isWhiteSquare(getLS1B(wB)) != isWhiteSquare(getLS1B(bB))) {
         scale = otherPieces ? P.scaleOppositeBishopsPieces : P.scaleOppositeBishops;
     }
@@ -749,10 +745,10 @@ int EngineEval::scaleEndgame(const Board& board, int phase, int score) {
     Color strong = score > 0 ? WHITE : BLACK;
     auto pieceValue = [&](Color c) {
         bool w = (c == WHITE);
-        return VAL_KNIGHT_MG * (int) __builtin_popcountll(board.getPieceBB(w ? W_KNIGHT : B_KNIGHT))
-             + VAL_BISHOP_MG * (int) __builtin_popcountll(board.getPieceBB(w ? W_BISHOP : B_BISHOP))
-             + VAL_ROOK_MG   * (int) __builtin_popcountll(board.getPieceBB(w ? W_ROOK : B_ROOK))
-             + VAL_QUEEN_MG  * (int) __builtin_popcountll(board.getPieceBB(w ? W_QUEEN : B_QUEEN));
+        return VAL_KNIGHT_MG * popCount(board.getPieceBB(w ? W_KNIGHT : B_KNIGHT))
+             + VAL_BISHOP_MG * popCount(board.getPieceBB(w ? W_BISHOP : B_BISHOP))
+             + VAL_ROOK_MG   * popCount(board.getPieceBB(w ? W_ROOK : B_ROOK))
+             + VAL_QUEEN_MG  * popCount(board.getPieceBB(w ? W_QUEEN : B_QUEEN));
     };
     if (!board.getPieceBB(strong == WHITE ? W_PAWN : B_PAWN)
         && pieceValue(strong) - pieceValue(strong == WHITE ? BLACK : WHITE) <= VAL_BISHOP_MG) {
@@ -826,7 +822,7 @@ int EngineEval::checkPinnedPieces(const Board& board, int phase) {
         uint64_t pinnerAttacks = GenerateMoves::getRookMagicBB(pinnerSq, 0ULL);
         uint64_t lineMask = (pinnerAttacks & wRAttacks) & boundingBoxMask;
         
-        if(__builtin_popcountll(lineMask & whites) == 1) { 
+        if(popCount(lineMask & whites) == 1) { 
             mgPenalty += P.pinnedPiece.mg;
             egPenalty += P.pinnedPiece.eg;
         }        
@@ -844,7 +840,7 @@ int EngineEval::checkPinnedPieces(const Board& board, int phase) {
         uint64_t pinnerAttacks = GenerateMoves::getRookMagicBB(pinnerSq, 0ULL);
         uint64_t lineMask = (pinnerAttacks & bRAttacks) & boundingBoxMask;
         
-        if(__builtin_popcountll(lineMask & blacks) == 1) { 
+        if(popCount(lineMask & blacks) == 1) { 
             mgPenalty -= P.pinnedPiece.mg;
             egPenalty -= P.pinnedPiece.eg;
         }        
@@ -862,7 +858,7 @@ int EngineEval::checkPinnedPieces(const Board& board, int phase) {
         uint64_t pinnerAttacks = GenerateMoves::getBishopMagicBB(pinnerSq, 0ULL); 
         uint64_t lineMask = (pinnerAttacks & wBAttacks) & boundingBoxMask;
         
-        if(__builtin_popcountll(lineMask & whites) == 1) { 
+        if(popCount(lineMask & whites) == 1) { 
             mgPenalty += P.pinnedPiece.mg;
             egPenalty += P.pinnedPiece.eg;
         }        
@@ -880,7 +876,7 @@ int EngineEval::checkPinnedPieces(const Board& board, int phase) {
         uint64_t pinnerAttacks = GenerateMoves::getBishopMagicBB(pinnerSq, 0ULL); 
         uint64_t lineMask = (pinnerAttacks & bBAttacks) & boundingBoxMask;
         
-        if(__builtin_popcountll(lineMask & blacks) == 1) { 
+        if(popCount(lineMask & blacks) == 1) { 
             mgPenalty -= P.pinnedPiece.mg;
             egPenalty -= P.pinnedPiece.eg;
         }        
@@ -898,32 +894,6 @@ int EngineEval::kingSafetyEval(int phase, int dangerToBlack, int dangerToWhite) 
     return (overallScore * (256 - phase)) / 256;
 }
 
-int EngineEval::underDevelopmentPenalty(const Board& board, int phase){
-    int mgScore = 0;
-    int whiteDevPenalty = 0;
-    int blackDevPenalty = 0;
-    if(phase < 128){
-        uint64_t wKnights = board.getPieceBB(W_KNIGHT);
-        uint64_t wBishops = board.getPieceBB(W_BISHOP);
-        if (wKnights & (1ULL << 1))  whiteDevPenalty += 15; 
-        if (wKnights & (1ULL << 6))  whiteDevPenalty += 15; 
-        if (wBishops & (1ULL << 2))  whiteDevPenalty += 15; 
-        if (wBishops & (1ULL << 5))  whiteDevPenalty += 15; 
-        
-        uint64_t bKnights = board.getPieceBB(B_KNIGHT);
-        uint64_t bBishops = board.getPieceBB(B_BISHOP);
-        if (bKnights & (1ULL << 57)) blackDevPenalty += 15; 
-        if (bKnights & (1ULL << 62)) blackDevPenalty += 15; 
-        if (bBishops & (1ULL << 58)) blackDevPenalty += 15; 
-        if (bBishops & (1ULL << 61)) blackDevPenalty += 15; 
-    }
-    
-    mgScore -= whiteDevPenalty;
-    mgScore += blackDevPenalty;
-    
-    return ((256-phase)*mgScore)/256;
-}
-
 int EngineEval::threatEval(const Board& board, int phase, uint64_t whitePawnAttacks, uint64_t blackPawnAttacks, uint64_t whiteMinorAttacks, uint64_t blackMinorAttacks){
     int mgScore = 0;
     int egScore = 0;
@@ -935,27 +905,27 @@ int EngineEval::threatEval(const Board& board, int phase, uint64_t whitePawnAtta
     uint64_t bRooks  = board.getPieceBB(B_ROOK);
     uint64_t bMinors = board.getPieceBB(B_KNIGHT) | board.getPieceBB(B_BISHOP);
 
-    int wPawnThreatsQ = (int) __builtin_popcountll(whitePawnAttacks & bQueen);
-    int wPawnThreatsR = (int) __builtin_popcountll(whitePawnAttacks & bRooks);
-    int wPawnThreatsM = (int) __builtin_popcountll(whitePawnAttacks & bMinors);
+    int wPawnThreatsQ = popCount(whitePawnAttacks & bQueen);
+    int wPawnThreatsR = popCount(whitePawnAttacks & bRooks);
+    int wPawnThreatsM = popCount(whitePawnAttacks & bMinors);
 
     mgScore += (wPawnThreatsQ * P.pawnThreatQueen.mg) + (wPawnThreatsR * P.pawnThreatRook.mg) + (wPawnThreatsM * P.pawnThreatMinor.mg);
     egScore += (wPawnThreatsQ * P.pawnThreatQueen.eg) + (wPawnThreatsR * P.pawnThreatRook.eg) + (wPawnThreatsM * P.pawnThreatMinor.eg);
 
-    int bPawnThreatsQ = (int) __builtin_popcountll(blackPawnAttacks & wQueen);
-    int bPawnThreatsR = (int) __builtin_popcountll(blackPawnAttacks & wRooks);
-    int bPawnThreatsM = (int) __builtin_popcountll(blackPawnAttacks & wMinors);
+    int bPawnThreatsQ = popCount(blackPawnAttacks & wQueen);
+    int bPawnThreatsR = popCount(blackPawnAttacks & wRooks);
+    int bPawnThreatsM = popCount(blackPawnAttacks & wMinors);
 
     mgScore -= (bPawnThreatsQ * P.pawnThreatQueen.mg) + (bPawnThreatsR * P.pawnThreatRook.mg) + (bPawnThreatsM * P.pawnThreatMinor.mg);
     egScore -= (bPawnThreatsQ * P.pawnThreatQueen.eg) + (bPawnThreatsR * P.pawnThreatRook.eg) + (bPawnThreatsM * P.pawnThreatMinor.eg);
 
-    int wMinorThreatsQ = (int) __builtin_popcountll(whiteMinorAttacks & bQueen);
-    int wMinorThreatsR = (int) __builtin_popcountll(whiteMinorAttacks & bRooks);
+    int wMinorThreatsQ = popCount(whiteMinorAttacks & bQueen);
+    int wMinorThreatsR = popCount(whiteMinorAttacks & bRooks);
     mgScore += (wMinorThreatsQ * P.minorThreatQueen.mg) + (wMinorThreatsR * P.minorThreatRook.mg);
     egScore += (wMinorThreatsQ * P.minorThreatQueen.eg) + (wMinorThreatsR * P.minorThreatRook.eg);
 
-    int bMinorThreatsQ = (int) __builtin_popcountll(blackMinorAttacks & wQueen);
-    int bMinorThreatsR = (int) __builtin_popcountll(blackMinorAttacks & wRooks);
+    int bMinorThreatsQ = popCount(blackMinorAttacks & wQueen);
+    int bMinorThreatsR = popCount(blackMinorAttacks & wRooks);
     mgScore -= (bMinorThreatsQ * P.minorThreatQueen.mg) + (bMinorThreatsR * P.minorThreatRook.mg);
     egScore -= (bMinorThreatsQ * P.minorThreatQueen.eg) + (bMinorThreatsR * P.minorThreatRook.eg);
 

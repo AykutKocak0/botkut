@@ -8,7 +8,7 @@
 #include "Notation.h"
 #include "GenerateMoves.h"
 #include "Constants.h"
-#include "TransPositionTable.h"
+#include "TranspositionTable.h"
 #include <chrono>
 #include "EngineEval.h"
 #include "Datagen.h"
@@ -79,12 +79,11 @@ bool runPerftCheck() {
         {"rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", 4, 2103487ULL},
         {"r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10", 4, 3894594ULL},
     };
-    GenerateMoves gen;
     bool allOk = true;
     for (const PerftCase& c : cases) {
         Board board;
         board.parseFEN(c.fen);
-        uint64_t nodes = board.Perft(c.depth, gen);
+        uint64_t nodes = board.perft(c.depth);
         bool ok = nodes == c.nodes;
         allOk = allOk && ok;
         std::cout << (ok ? "PASS " : "FAIL ") << "d" << c.depth << " " << nodes
@@ -135,10 +134,10 @@ void runNnueCheck(int depth) {
     std::cout << (totalBad ? "nnuecheck: FAILED" : "nnuecheck: all passed") << std::endl;
 }
 
-Move parseMove(Board& board, std::string moveStr, Search& search) {
-    GenerateMoves gen;
+// The generated move whose UCI string is moveStr, or a1a1 if there is none.
+Move parseMove(const Board& board, const std::string& moveStr) {
     Move moves[256];
-    int count = gen.generateMoves(board, moves);
+    int count = GenerateMoves::generateMoves(board, moves);
 
     for (int i = 0; i < count; i++) {
         if (Notation::moveToUci(moves[i]) == moveStr) {
@@ -148,49 +147,36 @@ Move parseMove(Board& board, std::string moveStr, Search& search) {
     return Move();
 }
 
-void handlePosition(Board& board, std::stringstream& ss, Search& search) {
+// position startpos [moves ...]  |  position fen <fen> [moves ...]
+void handlePosition(Board& board, std::stringstream& ss) {
     std::string type;
     ss >> type;
 
+    std::string word;
     if (type == "startpos") {
         board.setupStartingBoard();
-        std::string next;
-        ss >> next;
-    } 
+    }
     else if (type == "fen") {
+        // Up to six fields; a FEN without the move counters is followed directly by "moves".
         std::string fenString;
-        std::string part;
-        
-        for (int i = 0; i < 6; i++) {
-            if (ss >> part) {
-                if (i > 0) fenString += " ";
-                fenString += part;
-            }
+        for (int i = 0; i < 6 && ss >> word && word != "moves"; i++) {
+            if (i > 0) fenString += " ";
+            fenString += word;
         }
-        
         board.parseFEN(fenString);
     }
 
-    std::string currentWord;
-    while (ss >> currentWord) {
-        if (currentWord == "moves") continue; 
-        
-        Move m = parseMove(board, currentWord, search);
-        if (m.from != m.to) { 
-             
-            board.makeMove(m);
-            
-        }
+    while (ss >> word) {
+        if (word == "moves") continue;
+        Move m = parseMove(board, word);
+        if (m.from != m.to) board.makeMove(m);
     }
-    
 }
 
 int main(int argc, char* argv[]) {
     Board board;
     Search search;
     std::string line, command;
-    GenerateMoves gen;
-    EngineEval eval;
 
     int argi = 1;
     // Start with tuned weights instead of the compiled-in ones:
@@ -308,7 +294,7 @@ int main(int argc, char* argv[]) {
         }
         else if (command == "position") {
             // Safe during a search: the search thread works on its own copy of the board.
-            handlePosition(board, ss, search);
+            handlePosition(board, ss);
         }
         else if (command == "go") {
             SearchLimits limits;
@@ -353,10 +339,10 @@ int main(int argc, char* argv[]) {
             search.stopAndWait();   // evaluation uses the shared pawn hash table
             Color originalSide = board.sideToMove;
             board.sideToMove = WHITE;
-            int sWhite = eval.evaluate(board);
+            int sWhite = EngineEval::evaluate(board);
             std::cout<<"WHITE PERSPECTIVE: "<<sWhite<<std::endl;
             board.sideToMove = BLACK;
-            int sBlack = eval.evaluate(board);
+            int sBlack = EngineEval::evaluate(board);
             std::cout<<"BLACK PERSPECTIVE: "<<sBlack<<std::endl;
             board.sideToMove = originalSide;
             if (Nnue::active()) {
@@ -367,9 +353,9 @@ int main(int argc, char* argv[]) {
         else if (command == "perft"){
             search.stopAndWait();   // don't share the CPU with a running search
             int depth = 1;
-            if (ss >> depth) { /* gets depth from 'perft 5' */ }
+            ss >> depth;   // "perft 5"
             auto start = std::chrono::high_resolution_clock::now();
-            uint64_t nodes = board.Perft(depth,gen); 
+            uint64_t nodes = board.perft(depth);
             auto end = std::chrono::high_resolution_clock::now();
 
             std::chrono::duration<double> elapsed = end - start;
@@ -393,16 +379,10 @@ int main(int argc, char* argv[]) {
             ss >> depth;
             runNnueCheck(depth);
         }
-        else if (command == "searchdebug"){
-            //search.startSearch(board, 8);
-            std::cout<<"BOARD PAWN KEY: "<<board.getPawnKey()<<std::endl;
-        }
-        else if (command == "checklegal") {
+        else if (command == "checklegal") {   // used by the Godot visualizer
             std::string moveStr;
-            ss >> moveStr; 
-            
-            Move move = parseMove(board,moveStr,search); 
-            
+            ss >> moveStr;
+            Move move = parseMove(board, moveStr);
             uciPrint(board.isLegalMove(move) ? "check_result legal" : "check_result illegal");
         }
     }

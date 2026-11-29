@@ -18,5 +18,4 @@ public:
     // Soft limit: checked between iterations.
     bool isSoftTimeUp();
     int getElapsedTimeMs();
-    int getAllocatedTimeMs(){return allocatedTimeMs;}
 };

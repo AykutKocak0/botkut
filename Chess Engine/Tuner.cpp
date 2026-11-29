@@ -3,7 +3,8 @@
 #include "EngineEval.h"
 #include "EvalParams.h"
 #include "GenerateMoves.h"
-#include "TransPositionTable.h"
+#include "Constants.h"
+#include "TranspositionTable.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -58,8 +59,8 @@ bool parseLine(const std::string& line, Board& board, Entry& e) {
     int score = std::atoi(line.c_str() + ce + 3);
 
     board.parseFEN(line.substr(0, c9));
-    if (__builtin_popcountll(board.getPieceBB(W_KING)) != 1 ||
-        __builtin_popcountll(board.getPieceBB(B_KING)) != 1) {
+    if (popCount(board.getPieceBB(W_KING)) != 1 ||
+        popCount(board.getPieceBB(B_KING)) != 1) {
         return false;
     }
     for (int i = 0; i < 12; i++) e.pieces[i] = board.getPieceBB((PieceType)i);
@@ -245,7 +246,8 @@ void runTuner(const TuneConfig& config) {
                      " [valid=X] [patience=N] files..." << std::endl;
         return;
     }
-    GenerateMoves init;   // builds the attack tables the evaluation uses
+    GenerateMoves::init();     // attack tables used by the evaluation
+    Constants::initWhole();    // evaluation masks
     EngineEval::usePawnHash = false;
 
     Tuner tuner(config);
