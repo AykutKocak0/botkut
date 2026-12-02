@@ -94,6 +94,7 @@ private:
     void onQuietCutoff(Board& board, const Move& move, int depthLeft, int ply,
                        const Move* quietsTried, int quietsTriedCount);
     void updatePV(int ply, const Move& move);
+    int softTimeScale(int stableIterations, int scoreDrop) const;
     int correctedEval(const Board& board, int rawEval);
     void updateCorrection(const Board& board, int depthLeft, int bestValue, int staticEval, int flag);
 

@@ -17,5 +17,6 @@ public:
     bool isTimeUp();
     // Soft limit: checked between iterations.
     bool isSoftTimeUp();
+    bool isSoftTimeUp(int scalePercent);
     int getElapsedTimeMs();
 };

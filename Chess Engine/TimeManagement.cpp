@@ -39,6 +39,12 @@ bool TimeManagement::isSoftTimeUp() {
     return getElapsedTimeMs() >= softTimeMs;
 }
 
+// Soft limit scaled by the search (stability, score trend), never past the hard limit.
+bool TimeManagement::isSoftTimeUp(int scalePercent) {
+    const long long limit = std::min<long long>((long long)softTimeMs * scalePercent / 100, hardTimeMs);
+    return getElapsedTimeMs() >= limit;
+}
+
 int TimeManagement::getElapsedTimeMs() {
     auto now = std::chrono::high_resolution_clock::now();
     return static_cast<int> (std::chrono::duration_cast<std::chrono::milliseconds>(now - startTime).count());

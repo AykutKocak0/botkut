@@ -144,12 +144,17 @@ void Search::startSearch(Board& board, const SearchLimits& limits) {
     hasRootMove = true;
     bestMoveFound = rootMoveList[fallback];
     int previousBestValue = 0;
+    // Soft-limit scaling from how settled the search is (clock games only; a fixed
+    // "movetime" is used as given). See softTimeScale.
+    const bool scaleTime = isTimeLeft && limits.moveTime == 0;
+    int timeScale = 100;
+    int stableIterations = 0;
     // Principal variation of the best root move in the current iteration.
     Move rootPV[MAX_PLY + 1];
     int rootPVLength = 0;
     for (int currentDepth = 1; currentDepth <= maxDepth; currentDepth++) {
         // Past the soft limit the next iteration would most likely not finish.
-        if (isTimeLeft && rootDepthDone && timeManager.isSoftTimeUp()) break;
+        if (isTimeLeft && rootDepthDone && timeManager.isSoftTimeUp(timeScale)) break;
         int alpha = -1000000;
         int beta  =  1000000;
         
@@ -246,6 +251,10 @@ void Search::startSearch(Board& board, const SearchLimits& limits) {
 
         if (!stopped) {
             rootDepthDone = true;
+            if (scaleTime && currentDepth > 1) {
+                stableIterations = (currentBestMove == bestMoveFound) ? stableIterations + 1 : 0;
+                timeScale = softTimeScale(stableIterations, previousBestValue - bestValue);
+            }
             bestMoveFound = currentBestMove;
             previousBestValue = bestValue;
             bestScoreFound = bestValue;
@@ -284,6 +293,20 @@ void Search::startSearch(Board& board, const SearchLimits& limits) {
     if (!silent) uciPrint(stats.str());
 
     printBestMove(Notation::moveToUci(bestMoveFound));
+}
+
+// How much of the soft time limit to use, in percent, from the last iterations:
+// - best move stability: a move that just changed needs confirming (up to 250%),
+//   one that has held for four or more iterations can be played sooner (75%);
+// - score drop since the previous iteration: a falling score means trouble the
+//   search has only begun to see, so each centipawn lost adds 2% (rises shorten
+//   the time a little).
+// The result stays within 50%-250%; the hard limit still caps every search.
+int Search::softTimeScale(int stableIterations, int scoreDrop) const {
+    static constexpr int STABILITY[5] = { 250, 120, 90, 80, 75 };
+    const int stability = STABILITY[std::min(stableIterations, 4)];
+    const int score = std::clamp(100 + 2 * scoreDrop, 80, 200);
+    return std::clamp(stability * score / 100, 50, 250);
 }
 
 // ---------------------------------------------------------------------------
