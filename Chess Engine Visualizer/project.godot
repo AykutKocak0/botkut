@@ -12,7 +12,7 @@ config_version=5
 
 config/name="Chess Visualizer"
 run/main_scene="uid://x7opw4o0yax4"
-config/features=PackedStringArray("4.6", "Forward Plus")
+config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
 [display]

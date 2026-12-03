@@ -3,6 +3,7 @@
 #include <sstream>
 #include <vector>
 #include <algorithm>
+#include <cctype>
 #include "Board.h"
 #include "Search.h"
 #include "Notation.h"
@@ -145,6 +146,87 @@ Move parseMove(const Board& board, const std::string& moveStr) {
         }
     }
     return Move();
+}
+
+// Legal moves of the side to move (the generator is pseudo-legal).
+static int collectLegalMoves(Board& board, Move* out) {
+    Move pseudo[256];
+    int n = GenerateMoves::generateMoves(board, pseudo);
+    int count = 0;
+    for (int i = 0; i < n; i++) {
+        if (!board.makeMove(pseudo[i])) continue;
+        board.unmakeMove(pseudo[i]);
+        out[count++] = pseudo[i];
+    }
+    return count;
+}
+
+// Standard algebraic notation of a legal move in the board's position, e.g. Nf3,
+// exd5, O-O, e8=Q+, Rad1#. Two pieces of the same kind that can reach the target
+// are told apart by file, else by rank, else by both. Used by the visualizer.
+static std::string moveToSan(Board& board, const Move& move) {
+    std::string san;
+    const int piece = board.getPieceType(move.from) % 6;   // 0 pawn .. 5 king
+    const bool capture = move.isCapture() || move.isCapturePromotion();
+    if (move.isCastle()) {
+        san = move.flag == MoveFlag::KING_CASTLE ? "O-O" : "O-O-O";
+    } else if (piece == 0) {
+        if (capture) san = std::string(1, (char)('a' + move.from % 8)) + "x";
+        san += Notation::square(move.to);
+        if (move.isPromotion()) san += std::string("=") + (char)std::toupper(Notation::promotionChar(move));
+    } else {
+        san = std::string(1, "PNBRQK"[piece]);
+        Move legal[256];
+        int n = collectLegalMoves(board, legal);
+        bool clash = false, sameFile = false, sameRank = false;
+        for (int i = 0; i < n; i++) {
+            const Move& other = legal[i];
+            if (other.to != move.to || other.from == move.from) continue;
+            if (board.getPieceType(other.from) != board.getPieceType(move.from)) continue;
+            clash = true;
+            if (other.from % 8 == move.from % 8) sameFile = true;
+            if (other.from / 8 == move.from / 8) sameRank = true;
+        }
+        if (clash) {
+            if (!sameFile) san += (char)('a' + move.from % 8);
+            else if (!sameRank) san += (char)('1' + move.from / 8);
+            else san += Notation::square(move.from);
+        }
+        if (capture) san += "x";
+        san += Notation::square(move.to);
+    }
+    Move copy = move;
+    if (board.makeMove(copy)) {
+        if (board.isInCheck()) {
+            Move replies[256];
+            san += collectLegalMoves(board, replies) == 0 ? "#" : "+";
+        }
+        board.unmakeMove(copy);
+    }
+    return san;
+}
+
+// K vs K, or a single knight or bishop on the board: nobody can mate.
+static bool insufficientMaterial(const Board& board) {
+    uint64_t heavyOrPawns = board.getPieceBB(W_PAWN) | board.getPieceBB(B_PAWN) |
+                            board.getPieceBB(W_ROOK) | board.getPieceBB(B_ROOK) |
+                            board.getPieceBB(W_QUEEN) | board.getPieceBB(B_QUEEN);
+    if (heavyOrPawns) return false;
+    uint64_t minors = board.getPieceBB(W_KNIGHT) | board.getPieceBB(B_KNIGHT) |
+                      board.getPieceBB(W_BISHOP) | board.getPieceBB(B_BISHOP);
+    return popCount(minors) <= 1;
+}
+
+// Whether the game is over in the board's position: checkmate, stalemate, the
+// fifty-move rule, threefold repetition or insufficient material, else "ongoing".
+// The fifty-move counter starts at 0 for a FEN (its halfmove field is not read).
+static const char* gameStatus(Board& board) {
+    Move legal[256];
+    if (collectLegalMoves(board, legal) == 0) return board.isInCheck() ? "checkmate" : "stalemate";
+    if (board.getFiftyMoveClock() >= 100) return "fifty";
+    if (board.isRepetition(3)) return "repetition";
+    if (insufficientMaterial(board)) return "material";
+    return "ongoing";
 }
 
 // position startpos [moves ...]  |  position fen <fen> [moves ...]
@@ -384,6 +466,23 @@ int main(int argc, char* argv[]) {
             ss >> moveStr;
             Move move = parseMove(board, moveStr);
             uciPrint(board.isLegalMove(move) ? "check_result legal" : "check_result illegal");
+        }
+        else if (command == "san") {          // visualizer: "san e2e4" -> "san_result e2e4 e4"
+            std::string moveStr;
+            ss >> moveStr;
+            Move move = parseMove(board, moveStr);
+            bool legal = move.from != move.to && board.isLegalMove(move);
+            uciPrint("san_result " + moveStr + " " + (legal ? moveToSan(board, move) : "?"));
+        }
+        else if (command == "status") {       // visualizer: "status_result checkmate" etc.
+            uciPrint(std::string("status_result ") + gameStatus(board));
+        }
+        else if (command == "legalmoves") {   // visualizer: "legalmoves_result e2e4 g1f3 ..."
+            Move legal[256];
+            int n = collectLegalMoves(board, legal);
+            std::string out = "legalmoves_result";
+            for (int i = 0; i < n; i++) out += " " + Notation::moveToUci(legal[i]);
+            uciPrint(out);
         }
     }
     // End of input: let a bounded search (depth/time) finish so piped commands such as
