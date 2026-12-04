@@ -578,7 +578,8 @@ void Board::unmakeMove(Move move){
 uint64_t Board::perft(int depth)
 {
     if (depth <= 0) return 1;
-    Move moveList[256];
+    MoveList buf;
+    Move* moveList = buf.moves;
     const int count = GenerateMoves::generateMoves(*this, moveList);
     uint64_t nodes = 0;
     for (int i = 0; i < count; ++i) {

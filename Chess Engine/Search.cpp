@@ -117,11 +117,13 @@ void Search::startSearch(Board& board, const SearchLimits& limits) {
     betaCutoffs = 0;
     firstMoveCutoffs = 0;
 
-    Move pseudoMoves[256];
+    MoveList pseudoMovesBuf;
+    Move* pseudoMoves = pseudoMovesBuf.moves;
     int pseudoCount = GenerateMoves::generateMoves(board, pseudoMoves);
 
     // Keep only legal root moves so mate/stalemate is detected up front.
-    Move rootMoveList[256];
+    MoveList rootMoveListBuf;
+    Move* rootMoveList = rootMoveListBuf.moves;
     int moveCount = 0;
     for (int i = 0; i < pseudoCount; i++) {
         if (board.makeMove(pseudoMoves[i])) {
@@ -354,7 +356,10 @@ int Search::alphaBeta(Board& board, int alpha, int beta, int depthLeft, int ply,
     if (!hasHashMove && depthLeft >= 4) depthLeft--;
 
     // 3. Move loop.
-    Move moveList[256];
+    // Left uninitialised: default-constructing every Move of the list on each node
+    // cost ~8% speed (the generator writes the entries before anything reads them).
+    MoveList moveListBuf;
+    Move* moveList = moveListBuf.moves;
     const int moveCount = GenerateMoves::generateMoves(board, moveList);
     scoreMoves(board, moveList, moveCount, hashMove, hasHashMove, ply);
 
@@ -625,7 +630,8 @@ int Search::quiescence(Board& board, int alpha, int beta, int ply, int qsDepth) 
         if (standPat > alpha) alpha = standPat;
     }
 
-    Move moveList[256];
+    MoveList moveListBuf;
+    Move* moveList = moveListBuf.moves;
     int moveCount = 0;
 
     if (inCheck) {

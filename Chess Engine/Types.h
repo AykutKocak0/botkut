@@ -144,6 +144,11 @@ struct Move {
         return !(*this == other);
     }
 };
+constexpr int MAX_MOVES = 256;
+struct MoveList {
+    union { Move moves[MAX_MOVES]; };
+    MoveList() {}
+};
 struct GameState {
     int castlingRights;  
     int enPassantSq;    
